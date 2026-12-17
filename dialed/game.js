@@ -16,7 +16,7 @@ $('search').onsubmit=e=>{
   else notice('Выбери раздел из списка поиска.');
 };
 const modes = {solo:'Соло',daily:'Цвет дня',challenge:'Ссылка-вызов'};
-const levels = {easy:'Изи',hard:'Хард',extreme:'Жесть'};
+const levels = {easy:'Easy',hard:'Hard',extreme:'Extreme'};
 const paths = {
   solo:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   daily:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
@@ -71,6 +71,7 @@ async function run(action) {
   catch (error) {
     notice(error.message);
     if (!['start','auth_gate'].includes(state)) {
+      state='error';
       stopClock();
       game.innerHTML='<div class="stage"><button class="secondary" id="back">В меню</button></div>';
       $('back').onclick=()=>run(menu);
@@ -171,7 +172,11 @@ async function menu() {
     `<button id="${id}">${icon(paths[id])}${title}</button>`).join('');
   $('levels').innerHTML=Object.entries(levels).map(([id,title])=>
     `<button id="${id}">${title}</button>`).join('');
-  for (const id of Object.keys(modes)) $(id).onclick=()=>{mode=id; options();};
+  for (const id of Object.keys(modes)) $(id).onclick=()=>{
+    mode=id;
+    if (mode==='challenge' && rulesLib.validLink(challenge)) level=challenge.split('-')[0];
+    options();
+  };
   for (const id of Object.keys(levels)) $(id).onclick=()=>{level=id; options();};
   $('play').onclick=()=>run(async()=>{
     const controls=game.querySelectorAll('button');
@@ -245,7 +250,7 @@ function timer(ms,end,deadline=performance.now()+ms) {
     end();
   }
   // В фоне браузер может остановить кадры. Обе фазы используют общий отсчёт.
-  if (mode!=='solo') wake=setTimeout(expire,Math.max(0,Math.ceil(deadline-performance.now())));
+  wake=setTimeout(expire,Math.max(0,Math.ceil(deadline-performance.now())));
   function tick() {
     const left=deadline-performance.now();
     if (left<=0) return expire();
@@ -318,6 +323,7 @@ function bindControl(_,i) {
   const track=$('track'+i);
   function set(value) {
     if (state!=='recall' || busy) return;
+    if (level==='extreme' && performance.now()>=revealEnd+15000) return run(submit);
     guess[i]=Math.max(0,Math.min(max[i],Math.round(value)));
     paint();
   }
@@ -347,19 +353,21 @@ function recall() {
   state='recall';
   guess=[0,50,50];
   stage('Повтори цвет <span id="time"></span>',`<div class="patch" id="patch"></div>
-  ${labels.map((label,i)=>`<div class="control"><label>${label} <b id="value${i}"></b></label>
+  <div class="controls">${labels.map((label,i)=>`<div class="control"><label>${label} <b id="value${i}"></b></label>
     <button id="minus${i}" aria-label="Уменьшить — ${label}">−</button>
     <div class="track" id="track${i}" role="slider" aria-label="${label}" tabindex="0" aria-valuemin="0" aria-valuemax="${max[i]}"></div>
-    <button id="plus${i}" aria-label="Увеличить — ${label}">+</button></div>`).join('')}
+    <button id="plus${i}" aria-label="Увеличить — ${label}">+</button></div>`).join('')}</div>
     <button class="cta" id="submit">Подтвердить</button>`);
   labels.forEach(bindControl);
   paint();
   $('track0').focus({preventScroll:true});
   $('submit').onclick=()=>run(submit);
-  if (level==='extreme') timer(15000,()=>run(submit),mode==='solo'?undefined:revealEnd+15000);
+  if (level==='extreme') timer(15000,()=>run(submit),revealEnd+15000);
 }
 document.addEventListener('keydown',e=>{
-  if (state==='recall' && e.key==='Enter' && !e.repeat && game.contains(document.activeElement)) {
+  if (e.key!=='Enter' || !game.contains(document.activeElement)) return;
+  if (e.repeat) return e.preventDefault();
+  if (state==='recall') {
     e.preventDefault();
     run(submit);
   }
@@ -377,6 +385,7 @@ async function submit() {
     <button class="cta" id="next">${last?'Узнать итог':'Следующий раунд'} ${icon(paths.arrow)}</button>`);
   rounds.push(r);
   beep(330+r.score*44);
+  $('next').focus({preventScroll:true});
   $('next').onclick=()=>run(last?finish:reveal);
 }
 async function finish() {
@@ -391,6 +400,7 @@ async function finish() {
       <i class="mini" style="background:${cssColor(r.target)}"></i><i class="mini" style="background:${cssColor(r.guess)}"></i></span>
       <b>${r.score.toFixed(2)}</b></div>`).join('')}
     <button class="cta" id="copy">Скопировать результат</button><button class="secondary" id="back">В меню</button></div>`;
+  $('copy').focus({preventScroll:true});
   $('copy').onclick=()=>copy(share);
   $('back').onclick=()=>run(menu);
   beep(880);

@@ -35,6 +35,14 @@ function geometry(t) {
   assert.equal(j,c.length-1);
   for(let i=2;i<c.length;i++)assert.ok(c[i].type!==c[i-1].type||c[i].type!==c[i-2].type);
 }
+test('На коротких гребнях Extreme нет изломов между участками',()=>{
+  for(const [seed,len] of [[219,'short'],[266,'short'],[50,'medium'],[79,'medium'],[14,'long'],[18,'long']]){
+    const config=T.config({mode:'seed',diff:'extreme',len,seed});
+    const t=T.create(config);
+    geometry(t);
+    assert.deepEqual(t.points,T.create(config).points);
+  }
+});
 test('100 разных уровней, 20 типов препятствий, непрерывные стыки, допустимые уклоны',()=>{
   const seeds=new Set(),types=new Set();
   for(let level=1;level<=100;level++){

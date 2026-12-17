@@ -1,5 +1,5 @@
 'use strict';
-// node checks/browser.cjs из gravity. Нужны playwright-core и установленный Chrome.
+// Запуск из папки игры. Нужны playwright-core и установленный Chrome.
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
@@ -56,6 +56,9 @@ async function check(browser,width){
   assert.equal(await page.locator('#numbers .route-name').innerText(),'100');
   await page.fill('#find-track','089');
   assert.equal(await page.locator('#numbers button').count(),1);
+  await page.fill('#find-track','1e2');
+  assert.equal(await page.locator('#numbers button').count(),0);
+  assert.match(await page.textContent('#completed'),/от 1 до 100/);
   await page.evaluate(()=>{
     const best=JSON.stringify({seconds:48.86,distance:369,inputs:[[0,1]]});
     localStorage.setItem('gravity.best.v3-level-99',best);
@@ -195,6 +198,17 @@ async function check(browser,width){
   await page.waitForFunction(()=>state==='running'&&bike.x>.1&&inputs[0]?.[1]===1);
   assert.deepEqual(await page.evaluate(()=>inputs[0]),[0,1]);
   await page.waitForFunction(()=>state==='finished',null,{timeout:25000});
+  if(mobile){
+    for (const [w,h] of [[568,320],[640,360],[667,375]]) {
+      await page.setViewportSize({width:w,height:h});
+      assert.ok(await page.evaluate(()=>{
+        const box=s=>document.querySelector(s).getBoundingClientRect();
+        return box('.touch').bottom<=innerHeight-60&&box('#copy').bottom<=box('.viewport').bottom&&
+          box('#advance').top>=box('.viewport').top;
+      }),'Кнопки после финиша на ширине '+w);
+    }
+    await page.setViewportSize({width,height:844});
+  }
   await click('copy');
   assert.match(await page.evaluate(()=>window.copied),/Уровень 1.*Золото/);
   if(mobile)await click('advance');
@@ -217,8 +231,59 @@ async function check(browser,width){
   console.log('OK',width);
   await page.close();
 }
+async function recovery(browser){
+  const page=await browser.newPage();
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  page.setDefaultTimeout(5000);
+  await page.clock.install({time:new Date('2026-12-17T20:59:30Z')});
+  await page.goto(local+'?mode=seed&seed=oops');
+  await page.waitForFunction(()=>state==='ready');
+  assert.match(await page.textContent('#notice'),/Ссылка не подходит/);
+  await page.evaluate(()=>{
+    storage.write('best.v3-level-1',{seconds:42,distance:126,inputs:[null]});
+    const write=Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem=()=>{throw Error('quota')};
+      storage.write('motorVolume',5);
+    } finally { Storage.prototype.setItem=write; }
+    storage.write('motorVolume',75);
+  });
+  assert.equal(await page.evaluate(()=>storage.read('motorVolume')),75);
+  await page.keyboard.press('r');
+  assert.equal(await page.textContent('#best'),'00:42.00');
+  assert.equal(await page.evaluate(()=>ghost),null);
+  await page.keyboard.down('w');
+  await page.waitForFunction(()=>bike.x>.2);
+  await page.keyboard.up('w');
+  await page.click('#daily');
+  await page.keyboard.press('p');
+  await page.clock.fastForward(31000);
+  await page.waitForFunction(()=>settings.date==='2026-12-18');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>state),'running');
+  await page.keyboard.press('p');
+  await page.clock.fastForward(86400000);
+  await page.keyboard.press('p');
+  assert.equal(await page.evaluate(()=>settings.date),'2026-12-18');
+  await page.keyboard.press('r');
+  assert.equal(await page.evaluate(()=>settings.date),'2026-12-19');
+  const seed=await page.evaluate(()=>parseRace('Мой заезд\nhttps://eblo.id/games/gravity?mode=seed&seed=0&diff=extreme&len=short#play\nУдачи!'));
+  assert.deepEqual(seed,{mode:'seed',seed:0,diff:'extreme',len:'short'});
+  await page.click('#campaign');
+  await page.click('#choose');
+  await page.evaluate(()=>{
+    storage.write('logout',true);
+    window.dispatchEvent(new StorageEvent('storage',{key:'gravity.logout'}));
+  });
+  await page.waitForSelector('#gate:visible');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log('OK сохранения, смена суток, ссылки и выход из игры');
+}
 (async()=>{
   const browser=await chromium.launch({channel:'chrome',headless:true});
-  try { await Promise.all([1440,390].map(width=>check(browser,width))); }
+  try { await Promise.all([recovery(browser),check(browser,1440),check(browser,390)]); }
   finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

@@ -38,6 +38,8 @@ async function party(browser,mode,level,width,server=false) {
   }
   await page.goto(server?'https://game.test/games/color?ref=example':local);
   await state('start');
+  const label=level[0].toUpperCase()+level.slice(1);
+  assert.equal(await page.textContent('#'+level),label);
   await click(mode);
   await click(level);
   if (mode==='challenge') {
@@ -46,6 +48,10 @@ async function party(browser,mode,level,width,server=false) {
     assert.notEqual(page.url(),old);
     if (!server) {
       const expected=page.url();
+      await click('solo');
+      await click(level==='easy'?'hard':'easy');
+      await click('challenge');
+      assert.equal(page.url(),expected);
       await click('logout');
       await state('auth_gate');
       await page.reload();
@@ -84,12 +90,15 @@ async function party(browser,mode,level,width,server=false) {
     } else await click('submit');
     await state('round_result');
     if (i===4 && !server) assert.equal(await page.evaluate(()=>JSON.parse(localStorage['color.history']).length),1);
-    await click('next');
+    assert.ok(await page.locator('#next').evaluate(el=>el===document.activeElement));
+    if(i===0) await page.keyboard.press('Enter');
+    else await click('next');
   }
   await state('final');
   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}}));
   await click('copy');
   const share=await page.evaluate(()=>window.copied);
+  assert.ok(share.includes('/ 50 · '+label));
   assert.match(share,/[🟩🟨🟧🟥]{5}/u);
   if(mode==='challenge'){
     assert.match(share,new RegExp('challenge='+level+'-[a-f0-9]{16}'));
@@ -101,6 +110,7 @@ async function party(browser,mode,level,width,server=false) {
   await click('history');
   await page.waitForSelector('dialog[open]');
   assert.equal(await page.locator('#records .record').count(),1);
+  assert.ok((await page.textContent('#records')).includes(label));
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('OK',mode,level,width,server?'SQLite':'local');
@@ -120,8 +130,28 @@ async function edgeCases(browser){
   await page.reload();
   await page.click('#sound');
   await page.waitForSelector('#storage-warning:visible');
+  await page.click('#extreme');
   await page.click('#play');
   await page.waitForSelector('#patch');
+  // Имитация остановки кадров до конца показа и подбора.
+  await page.clock.fastForward(16800);
+  await page.waitForSelector('#next',{timeout:1500});
+  assert.ok(!(await page.textContent('h2')).includes('Время вышло'));
+  await page.click('#next');
+  await page.waitForSelector('#submit');
+  for(const [width,height] of [[568,320],[667,375],[844,390]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await page.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect();
+      const bottom=innerHeight-(innerWidth<=760?60:0);
+      return box('#patch').top>=56&&box('#submit').bottom<=bottom&&box('#track2').bottom<=bottom
+        &&box('#patch').right<box('#minus0').left;
+    }),'Подбор цвета без прокрутки на ширине '+width);
+  }
+  await page.click('#submit');
+  await page.setViewportSize({width:568,height:320});
+  const next=await page.locator('#next').boundingBox();
+  assert.ok(next.y+next.height<=260);
   await page.close();
   console.log('OK midnight, storage');
 }

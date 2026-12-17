@@ -151,7 +151,7 @@ const Tracks = (() => {
     const sculpt=mountain(settings);
     const points=[{x:-20,y:0}], chunks=[];
     const endless=settings.mode==='endless';
-    let index=0, finish=Infinity;
+    let index=0, finish=Infinity, refined=false;
     function append() {
       const start=points.at(-1), x=start.x;
       const d=endless?1-Math.exp(-Math.floor(Math.max(x,0)/200)/7):settings.grade;
@@ -176,6 +176,18 @@ const Tracks = (() => {
         const [run,entry,exit]=sculpt?face(width,dy,inlet,outlet,d):[width,inlet,outlet];
         const a=points.at(-1), dx=Math.max(run,Math.abs(dy)/(limits(d,!!sculpt).slope*(1-(entry+exit)/2)));
         const steps=Math.ceil(dx/.20);
+        // На коротком гребне шаг 20 см иногда срезает скругление.
+        // Уточняем только первый отрезок, не сдвигая остальные точки трассы.
+        if(part===0&&points.length>1&&dy!==0) {
+          const prev=points.at(-2);
+          const before=Math.atan2(a.y-prev.y,a.x-prev.x);
+          const after=Math.atan2(dy*ramp(1/steps,entry,exit),dx/steps);
+          if(Math.abs(after-before)>.30) {
+            const t=.5/steps;
+            points.push({x:a.x+dx*t,y:a.y+dy*ramp(t,entry,exit)});
+            refined=true;
+          }
+        }
         for (let i=1;i<=steps;i++) {
           const t=i/steps;
           points.push({x:a.x+dx*t,y:a.y+dy*ramp(t,entry,exit)});
@@ -210,7 +222,7 @@ const Tracks = (() => {
     const pace=sculpt?(settings.diff==='hard'?6.2:5.4):12.8-settings.grade*6.4;
     const target=gold[settings.level-1] ?? (finish/pace+1.6);
     const medals= endless?[]:[1,1.24,1.6].map(k=>Math.ceil(target*k*10-1e-8)/10);
-    return {settings,points,chunks,height,segment,stream,finish,medals};
+    return {settings,points,chunks,height,segment,stream,finish,medals,refined};
   }
   return {routes,config,create,day,nextDay,mulberry32,leagues,limits,isMountain};
 })();

@@ -621,8 +621,9 @@ const fresh=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let level=clamp(Number(storage.read('level',1))||1,1,100)|0;
 let random={mode:'seed',seed:fresh(),diff:'easy',len:'medium'};
 let mode='campaign';
+let linkError=false;
 function parseRace(text) {
-  const query=new URLSearchParams(text.slice(text.indexOf('?')));
+  const query=new URLSearchParams(text.match(/\?[^\s#]+/)?.[0]);
   if(query.get('mode')!=='seed'||!/^\d{1,10}$/.test(query.get('seed')))throw Error('Проверь ссылку на трассу.');
   const s=Tracks.config({mode:'seed',seed:Number(query.get('seed')),diff:query.get('diff'),len:query.get('len')});
   return {mode:'seed',seed:s.seed,diff:s.diff,len:s.len};
@@ -631,7 +632,7 @@ if(new URLSearchParams(location.search).get('mode')==='seed') {
   try {
     random=parseRace(location.search);
     mode='seed';
-  } catch { notice('Ссылка не подходит. Открыта кампания.'); }
+  } catch { linkError=true; }
 }
 function link() {
   const base=location.protocol==='file:'?'https://eblo.id/games/gravity':location.origin+location.pathname;
@@ -660,7 +661,7 @@ function countdown() {
   if(mode!=='daily'||state==='gate')return;
   const now=Date.now();
   if(settings.date!==Tracks.day(now)) {
-    if(state==='ready') select('daily');
+    if(state==='ready'||(state==='paused'&&!session)) select('daily');
     else $('info').textContent='Новая трасса уже доступна';
     return;
   }
@@ -694,7 +695,14 @@ function select(next) {
 }
 function readBest(key) {
   const best=storage.read('best.'+key,null);
-  return Number.isFinite(best?.seconds)&&Number.isFinite(best.distance)?best:null;
+  return Number.isFinite(best?.seconds)&&best.seconds>0&&Number.isFinite(best.distance)&&best.distance>=0?best:null;
+}
+function validReplay(best) {
+  const log=best?.inputs;
+  return !!best?.refined===track.refined&&Array.isArray(log)&&log.length>0&&log.every((row,i)=>
+    Array.isArray(row)&&row.length===2&&Number.isSafeInteger(row[0])&&row[0]>=0&&
+    row[0]<Math.round(best.seconds/FIXED_DT)&&(!i||row[0]>log[i-1][0])&&
+    Number.isInteger(row[1])&&row[1]>=0&&row[1]<=15);
 }
 function restart() {
   if(state==='gate')return;
@@ -703,7 +711,7 @@ function restart() {
   audio.engine(null);
   bike=Physics.reset();
   oldBest=readBest(settings.key);
-  ghost=Array.isArray(oldBest?.inputs)?Physics.reset():null;
+  ghost=mode!=='endless'&&validReplay(oldBest)?Physics.reset():null;
   ghostIndex=0;
   inputs=[];session=null;
   nextFlag=100;accumulator=deadTime=smoke=0;lastTime=performance.now();
@@ -744,7 +752,7 @@ function changeState(next) {
   if(!running)audio.engine(null);
 }
 function launch() {
-  if(state==='ready'&&mode==='daily'&&settings.date!==Tracks.day()){
+  if(!session&&mode==='daily'&&settings.date!==Tracks.day()){
     select('daily');
     if(state==='running')return;
   }
@@ -779,13 +787,15 @@ function finish() {
   const endless=mode==='endless',seconds=bike.ticks*FIXED_DT;
   const distance=Math.floor(bike.furthest*10)/10;
   const medal=medals[track.medals.findIndex(t=>seconds<=t)];
-  const record=endless?distance>(oldBest?.distance||0):!bike.crash&&seconds<(oldBest?.seconds??Infinity);
+  // Пока шёл заезд, в соседней вкладке могли улучшить рекорд.
+  const saved=readBest(settings.key);
+  const record=endless?distance>(saved?.distance||0):!bike.crash&&seconds<(saved?.seconds??Infinity);
   const score=endless?meters(distance):time(seconds)+(medal?' · '+medal:'');
   if(record) {
-    const best={seconds,distance,medal,inputs:endless?null:inputs};
+    const best={seconds,distance,medal,inputs:endless?null:inputs,refined:track.refined};
     storage.write('best.'+settings.key,best);
     $('best').textContent=endless?meters(distance):time(seconds);
-  }
+  } else if(saved) $('best').textContent=endless?meters(saved.distance):time(saved.seconds);
   if(endless||!bike.crash) {
     const label=endless?'Бесконечный':title();
     share='eblo.id/games/gravity · '+label+' · '+score+(mode==='seed'?'\n'+link():'');
@@ -961,7 +971,7 @@ $('ghost').onclick=()=>{
   showGhost=!showGhost;
   storage.write('ghost',showGhost);
   $('ghost').setAttribute('aria-pressed',showGhost);
-  if(!ghost)toast('Финишируй, чтобы сохранить призрака.');
+  if(showGhost&&!ghost)toast(oldBest?'Повтор недоступен. Побей рекорд, чтобы записать новый.':'Финишируй, чтобы сохранить призрака.');
   render();
 };
 for(const id of Object.keys(modes))$(id).onclick=()=>id==='seed'?newTrack():select(id);
@@ -993,7 +1003,7 @@ function profile(i) {
 function listRoutes(n) {
   const grid=$('numbers'),term=$('find-track').value.trim();
   const results=Tracks.routes.filter(r=>term?
-    Number(term)===r.level:
+    /^\d{1,3}$/.test(term)&&Number(term)===r.level:
     Math.floor((r.level-1)/25)===n);
   grid.replaceChildren();
   let cleared=0;
@@ -1014,7 +1024,7 @@ function listRoutes(n) {
     };
     grid.append(btn);
   }
-  $('completed').textContent=term?'Найдено трасс · '+results.length+' из 100':
+  $('completed').textContent=!results.length?'Введи номер трассы от 1 до 100.':term?'Найдено трасс · '+results.length+' из 100':
     'Лига '+(n+1)+' из 4  ·  '+['Лёгкая','Средняя','Сложная','Экстремальная'][n]+'  ·  Пройдено '+cleared+' из 25';
   grid.scrollTop=0;
   if(!term)grid.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
@@ -1109,6 +1119,7 @@ async function auth() {
     $('gate').hidden=!!user;
     if(!user) {
       state='gate';audio.engine(null);clearKeys();
+      document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
       inPage=false;
       if(document.fullscreenElement===game)await document.exitFullscreen();
       syncScreen();
@@ -1125,6 +1136,10 @@ async function auth() {
     }
     state='ready';
     select(mode);applyPalette();syncScreen();
+    if(linkError) {
+      notice('Ссылка не подходит. Открыта кампания.');
+      linkError=false;
+    }
   } catch(e){notice(e.message);}
 }
 $('logout').onclick=()=>{storage.write('logout',true);auth();};
