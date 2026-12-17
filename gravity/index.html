@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Гравити · Игры eblo.id</title>
+  <link rel="icon" href="./assets/eblo-logo.webp">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="routes.js"></script>
+  <script defer src="track.js"></script>
+  <script defer src="physics.js"></script>
+  <script defer src="api.js"></script>
+  <script defer src="reactions.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <header>
+    <button id="menu" class="icon" aria-label="Развернуть меню" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="brand" href="https://eblo.id/" aria-label="Eblo.id">
+      <img src="./assets/eblo-logo.webp" alt="" width="42" height="42"><span>Eblo.id</span>
+    </a>
+    <form id="search"><input type="search" aria-label="Поиск по разделам" placeholder="Поиск" list="sections" required>
+      <datalist id="sections"><option value="Лента"></option><option value="Предложка"></option><option value="Новый пост"></option><option value="Игры"></option><option value="Приложения"></option><option value="Поддержка"></option><option value="Гравити"></option></datalist>
+      <button aria-label="Найти раздел"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 3h9v2h2v2h2v8h-2v2H6v-2H4V5h2zM16 16l6 6"/></svg></button>
+    </form>
+    <a class="new" href="https://eblo.id/new"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>Новый пост</a>
+    <div id="user" hidden><span id="avatar"></span><span id="name"></span></div>
+  </header>
+  <nav id="rail" aria-label="Разделы сайта">
+    <a class="feed" href="https://eblo.id/"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 3h18v18H3zM12 3v18M3 12h18"/></svg><span>Лента</span></a>
+    <a class="video" href="https://eblo.id/videos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 6h13v12H3zM16 11l5-3v8l-5-3"/></svg><span>Предложка</span></a>
+    <a class="plus" aria-label="Новый пост" href="https://eblo.id/new"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg><span>Новый пост</span></a>
+    <a class="games" href="https://eblo.id/games" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 5h18v14H3zM6 12h6m-3-3v6m6-5h2m0 4h2"/></svg><span>Игры</span></a>
+    <a class="apps" href="https://eblo.id/ebloshoter"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 5h8v8H2zM14 2h8v8h-8zM2 13h8v8H2zm8 0h8v8h-8z"/></svg><span>Приложения</span></a>
+    <a class="help" href="https://eblo.id/support"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 3h12v2h3v14h-3v2H6v-2H3V5h3zM9 10V8h6v4h-3v3m0 1v2"/></svg><span>Поддержка</span></a>
+  </nav>
+
+  <main>
+    <div class="gamebar">
+      <h1>Гравити</h1>
+      <span id="caption"></span>
+      <div id="actions" hidden>
+        <button id="restart" class="icon" title="Заново (R)" aria-label="Заново"></button>
+        <button id="pause" class="icon" title="Пауза (P)" aria-label="Пауза"></button>
+        <button id="sound" class="icon" aria-label="Звук"></button>
+        <button id="history" class="icon" title="Мои результаты" aria-label="Мои результаты"></button>
+        <button id="fullscreen" class="icon" title="На весь экран (F)" aria-label="На весь экран" aria-keyshortcuts="F"></button>
+      </div>
+    </div>
+    <section id="gate" class="stage" hidden>
+      <p>Играть можно после входа через Twitch.</p>
+      <button id="login" class="cta">Войти через Twitch</button>
+    </section>
+    <section id="game" hidden>
+      <div class="viewport">
+        <canvas aria-label="Мототриал. Газ — W, тормоз — S, наклон — A и D."></canvas>
+        <div class="hud">
+          <div id="clock"><b id="time">00:00.00</b></div>
+          <div id="speedometer"><b id="speed">0</b> км/ч</div>
+          <div id="personal">Рекорд <b id="best">—</b></div>
+        </div>
+        <div class="distance"><span id="marker"></span><div class="line"><i id="progress"></i></div><b id="meters"></b></div>
+        <div id="toast" role="status" hidden></div>
+        <div id="overlay" hidden>
+          <div class="stage">
+            <h2 id="headline"></h2><p id="message"></p>
+            <div class="row"><button id="advance" class="cta"></button><button id="copy" class="secondary">Скопировать результат</button></div>
+          </div>
+        </div>
+        <div id="screen-tools">
+          <button id="screen-restart" class="icon" title="Заново (R)" aria-label="Заново"></button>
+          <button id="screen-pause" class="icon"></button>
+          <button id="screen-exit" class="icon" aria-label="Выйти из полноэкранного режима" title="Свернуть (F)"></button>
+        </div>
+      </div>
+      <div class="touch">
+        <button data-bit="4" aria-label="Наклон назад">↶</button>
+        <button data-bit="8" aria-label="Наклон вперёд">↷</button>
+        <button data-bit="2">Тормоз</button>
+        <button data-bit="1">Газ</button>
+      </div>
+      <div class="settings">
+        <div class="choice">
+          <h2>Режим</h2>
+          <div id="modes" class="tabs" role="group" aria-label="Режим">
+            <button id="campaign">Кампания</button><button id="seed">Случайная</button>
+            <button id="daily">Трасса дня</button><button id="endless">Бесконечно</button>
+          </div>
+        </div>
+        <div class="choice">
+          <h2 id="track-title">Уровень</h2>
+          <button id="choose"></button>
+          <div id="info" hidden></div>
+        </div>
+        <button class="cta" id="play"></button>
+      </div>
+      <div id="random" hidden>
+        <div id="difficulty" class="tabs" role="group" aria-label="Сложность">
+          <button data-diff="easy">Easy</button><button data-diff="hard">Hard</button><button data-diff="extreme">Extreme</button>
+        </div>
+        <div id="length" class="tabs" role="group" aria-label="Длина">
+          <button data-len="short">Короткая</button><button data-len="medium">Средняя</button><button data-len="long">Длинная</button>
+        </div>
+        <button id="link" class="secondary">Ссылка на трассу</button>
+        <button id="paste" class="secondary" hidden>Вставить ссылку</button>
+      </div>
+      <div class="details">
+        <div id="medals"></div>
+        <label id="motor-level">Мотор <input id="motor-volume" aria-label="Громкость мотора" type="range" min="0" max="100" step="5"><output id="motor-value" for="motor-volume"></output></label>
+        <button id="ghost" title="Показывать лучшую попытку"></button>
+        <label id="theme"><select id="palette" aria-label="Палитра трассы"><option value="eblo">eblo.id</option><option value="lcd">Классика 2005</option></select></label>
+      </div>
+      <div class="keys">
+        <span><kbd>W</kbd> Газ</span><span><kbd>S</kbd> Тормоз</span>
+        <span><kbd>A</kbd><kbd>D</kbd> Наклон</span><span><kbd>R</kbd> Заново</span>
+        <span><kbd>N</kbd> Новая трасса</span><span><kbd>P</kbd> Пауза</span>
+      </div>
+    </section>
+    <p id="notice" role="status"></p>
+    <p id="storage-warning" role="status" hidden>Браузер запретил сохранение. История и настройки доступны только до перезагрузки.</p>
+    <button id="logout" hidden>Выйти (проверить экран Twitch)</button>
+  </main>
+  <dialog id="levels">
+    <div class="row"><h2>Каталог трасс</h2><button class="icon close" aria-label="Закрыть">×</button></div>
+    <div class="catalog-tools">
+      <div class="tabs" id="leagues"></div>
+      <input id="find-track" type="search" placeholder="Номер трассы" inputmode="numeric" maxlength="3" aria-label="Поиск по всем трассам">
+    </div>
+    <p id="completed"></p>
+    <div id="numbers"></div>
+  </dialog>
+  <dialog id="results">
+    <div class="row"><h2>Мои результаты</h2><button class="icon close" aria-label="Закрыть">×</button></div>
+    <div id="records"></div>
+  </dialog>
+</body>
+</html>
