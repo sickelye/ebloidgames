@@ -7,7 +7,10 @@ const storage = {
     catch { return fallback; }
   },
   write(key,value) {
-    try { localStorage.setItem('gravity.'+key,JSON.stringify(value)); }
+    try {
+      localStorage.setItem('gravity.'+key,JSON.stringify(value));
+      temporary.delete(key);
+    }
     catch {
       temporary.set(key,value);
       document.getElementById('storage-warning').hidden=false;
@@ -46,7 +49,8 @@ const api=(()=>{
   }
   const history=()=>{
     const rows=storage.read('history',[]);
-    return Array.isArray(rows)?rows.filter(row=>typeof row?.score==='string'):[];
+    return Array.isArray(rows)?rows.filter(row=>typeof row?.score==='string'&&
+      typeof row.key==='string'&&typeof row.title==='string'&&typeof row.date==='string'):[];
   };
   return {
     getCurrentUser() {
