@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Цвет · Игры eblo.id</title>
+  <link rel="icon" href="eblo-logo.webp">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="color.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="api.js"></script>
+  <script defer src="reactions.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <header>
+    <button id="menu" class="icon" aria-label="Развернуть меню" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="brand" href="https://eblo.id/" aria-label="Eblo.id">
+      <img src="eblo-logo.webp" alt="" width="42" height="42"><span>Eblo.id</span>
+    </a>
+    <form id="search"><input type="search" aria-label="Поиск по разделам" placeholder="Поиск" list="sections" required>
+      <datalist id="sections"><option value="Лента"></option><option value="Предложка"></option><option value="Новый пост"></option><option value="Игры"></option><option value="Приложения"></option><option value="Поддержка"></option><option value="Цвет"></option></datalist>
+      <button aria-label="Найти раздел"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 3h9v2h2v2h2v8h-2v2H6v-2H4V5h2zM16 16l6 6"/></svg></button>
+    </form>
+    <a class="new" href="https://eblo.id/new"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>Новый пост</a>
+    <div id="user" hidden><span id="avatar"></span><span id="name"></span></div>
+  </header>
+  <nav id="rail" aria-label="Разделы сайта">
+    <a class="feed" href="https://eblo.id/"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 3h18v18H3zM12 3v18M3 12h18"/></svg><span>Лента</span></a>
+    <a class="video" href="https://eblo.id/videos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 6h13v12H3zM16 11l5-3v8l-5-3"/></svg><span>Предложка</span></a>
+    <a class="plus" aria-label="Новый пост" href="https://eblo.id/new"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg><span>Новый пост</span></a>
+    <a class="games" href="https://eblo.id/games" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 5h18v14H3zM6 12h6m-3-3v6m6-5h2m0 4h2"/></svg><span>Игры</span></a>
+    <a class="apps" href="https://eblo.id/ebloshoter"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 5h8v8H2zM14 2h8v8h-8zM2 13h8v8H2zm8 0h8v8h-8z"/></svg><span>Приложения</span></a>
+    <a class="help" href="https://eblo.id/support"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges" aria-hidden="true"><path d="M6 3h12v2h3v14h-3v2H6v-2H3V5h3zM9 10V8h6v4h-3v3m0 1v2"/></svg><span>Поддержка</span></a>
+  </nav>
+  <main>
+    <div class="gamebar"><h1>Цвет</h1>
+      <button id="sound" class="icon" aria-label="Звук"></button>
+      <button id="history" class="icon" title="Мои результаты" aria-label="Мои результаты" hidden></button>
+    </div>
+    <section id="game"></section>
+    <p id="storage-warning" role="status" hidden>Браузер запретил сохранение. История и настройки доступны только до перезагрузки.</p>
+    <p id="notice" role="status"></p>
+    <button id="logout" hidden>Выйти (проверить экран Twitch)</button>
+  </main>
+  <dialog><div class="row"><h2>Мои результаты</h2><button class="icon" aria-label="Закрыть">×</button></div><div id="records"></div></dialog>
+  <template id="intro">
+    <div class="hero">
+      <div class="intro">
+        <h2>Какой был цвет?</h2>
+        <p>Запомни оттенок. Когда он исчезнет, повтори его с помощью трёх ползунков.</p>
+        <div class="stats"><b>5 раундов</b><span>·</span><b>до 50 баллов</b></div>
+      </div>
+      <svg class="art" viewBox="0 0 450 300" aria-hidden="true">
+        <defs>
+          <g id="tile">
+            <path d="M-42 0L0-21 42 0V19L0 40-42 19Z"/>
+            <path fill="#000" opacity=".24" d="M-42 0L0 21V40L-42 19Z"/>
+            <path fill="#000" opacity=".45" d="M42 0L0 21V40L42 19Z"/>
+            <path d="M-41 0L0 20.5 41 0" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.5"/>
+          </g>
+        </defs>
+        <use href="#tile" x="225" y="54" fill="#ff925f"/>
+        <use href="#tile" x="270" y="76" fill="#ff7952"/>
+        <use href="#tile" x="315" y="98" fill="#ff545b"/>
+        <use href="#tile" x="360" y="120" fill="#ff517f"/>
+        <use href="#tile" x="405" y="142" fill="#fc56ae"/>
+        <use href="#tile" x="180" y="76" fill="#ffc554"/>
+        <use href="#tile" x="225" y="98" fill="#ffae46"/>
+        <use href="#tile" x="270" y="120" fill="#ff8750"/>
+        <use href="#tile" x="315" y="142" fill="#ff687c"/>
+        <use href="#tile" x="360" y="164" fill="#e852ca"/>
+        <use href="#tile" x="135" y="98" fill="#e5ec55"/>
+        <use href="#tile" x="180" y="120" fill="#ffe053"/>
+        <use href="#tile" x="270" y="164" fill="#bf67f5"/>
+        <use href="#tile" x="315" y="186" fill="#9b5bff"/>
+        <use href="#tile" x="90" y="120" fill="#84e869"/>
+        <use href="#tile" x="135" y="142" fill="#4ee49e"/>
+        <use href="#tile" x="180" y="164" fill="#45dcec"/>
+        <use href="#tile" x="225" y="186" fill="#569dff"/>
+        <use href="#tile" x="270" y="208" fill="#715fff"/>
+        <use href="#tile" x="45" y="142" fill="#42d78a"/>
+        <use href="#tile" x="90" y="164" fill="#27d3bf"/>
+        <use href="#tile" x="135" y="186" fill="#23beef"/>
+        <use href="#tile" x="180" y="208" fill="#4387ff"/>
+        <use href="#tile" x="225" y="230" fill="#5754ee"/>
+        <g transform="translate(225 72)">
+          <path fill="#121212" opacity=".65" d="M-42 70L0 49 42 70 0 91Z"/>
+          <path d="M-43 0L0-22 43 0V45L0 67-43 45Z" fill="#ffce39" stroke="#191919" stroke-width="3"/>
+          <path d="M43 0L0 22V67L43 45Z" fill="#ed9822"/>
+          <path d="M-43 0L0-22 43 0 0 22Z" fill="#fff486"/>
+          <path transform="matrix(1 .5 0 1 -34 12)" fill="#33220f" d="M5 0h15v5h5v10h-5v5h-5v5h-5V15h10V5H5v5H0V5h5zm5 30h5v5h-5z"/>
+        </g>
+      </svg>
+    </div>
+    <div class="settings">
+      <div class="choice">
+        <h2 id="mode-title">Режим</h2>
+        <div class="tabs" id="modes" role="group" aria-labelledby="mode-title"></div>
+        <p id="hint"></p>
+      </div>
+      <div class="choice">
+        <h2 id="level-title">Сложность</h2>
+        <div class="tabs" id="levels" role="group" aria-labelledby="level-title"></div>
+        <p id="timing"></p>
+      </div>
+      <button class="cta" id="play"></button>
+    </div>
+    <p id="fair" hidden>Честная игра · При выходе из окна цвет исчезнет. Таймер продолжит идти.</p>
+    <div id="links" hidden>
+      <button class="secondary" id="link">Скопировать ссылку</button>
+      <button class="secondary" id="paste">Вставить вызов</button>
+      <button class="secondary" id="renew">Новый вызов</button>
+    </div>
+  </template>
+</body>
+</html>
